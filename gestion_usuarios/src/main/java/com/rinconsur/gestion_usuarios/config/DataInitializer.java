@@ -27,7 +27,7 @@ public class DataInitializer implements CommandLineRunner {
 
         Usuario daniela = new Usuario();
         daniela.setNombre("Daniela Gonzales");
-        daniela.setCorreo("rvaldes.4419@gmail.com");
+        daniela.setCorreo("daniela.morars98@gmail.com");
         daniela.setRut("20123456-5");
         daniela.setPerfil("P-01");
         daniela.setRol("ADMIN");

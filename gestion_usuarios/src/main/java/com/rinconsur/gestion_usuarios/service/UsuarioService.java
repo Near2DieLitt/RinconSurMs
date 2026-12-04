@@ -7,6 +7,7 @@ import java.util.Set;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 
 import com.rinconsur.gestion_usuarios.client.NotificacionesClient;
 import com.rinconsur.gestion_usuarios.model.Usuario;
@@ -28,6 +29,7 @@ public class UsuarioService {
     private final UsuarioRepository usuarioRep;
     private final ValidadorSeguridadClave validadorClave;
     private final NotificacionesClient notificacionesClient;
+    private final FotoService fotoService;
     private final BCryptPasswordEncoder encoder;
     private final SecureRandom random = new SecureRandom();
 
@@ -201,7 +203,10 @@ public class UsuarioService {
         return usuarioRep.save(u);
     }
 
-    public Usuario actualizarDatos(Long id, String nuevoNombre, String nuevoCorreo) {
+    public Usuario actualizarDatos(Long id, Long idSolicitante, String nuevoNombre, String nuevoCorreo) {
+        if (id == null || !id.equals(idSolicitante)) {
+            throw new IllegalArgumentException("Solo puedes modificar tus propios datos desde tu perfil.");
+        }
         Usuario u = usuarioRep.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado."));
         if (nuevoNombre == null || nuevoNombre.isBlank()) {
@@ -221,15 +226,21 @@ public class UsuarioService {
         return usuarioRep.save(u);
     }
 
-    public Usuario actualizarPerfilPropio(String correo, String descripcion, String avatarBase64) {
+    public Usuario actualizarPerfilPropio(String correo, String descripcion) {
         Usuario u = buscarPorCorreo(correo);
         if (descripcion != null) {
             u.setDescripcion(descripcion.trim());
         }
-        if (avatarBase64 != null) {
-            u.setAvatarBase64(avatarBase64);
-        }
         return usuarioRep.save(u);
+    }
+
+    public Usuario subirFoto(String correo, MultipartFile archivo) {
+        Usuario u = buscarPorCorreo(correo);
+        String anterior = u.getFotoUrl();
+        u.setFotoUrl(fotoService.guardar(u.getId(), archivo));
+        Usuario guardado = usuarioRep.save(u);
+        fotoService.reemplazar(anterior);
+        return guardado;
     }
 
     public Map<String, String> solicitarRecuperacionNeutral(String correo) {

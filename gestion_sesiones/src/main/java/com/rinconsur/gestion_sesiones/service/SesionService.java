@@ -53,6 +53,10 @@ public class SesionService {
             throw new IllegalArgumentException("El nombre no puede superar los 100 caracteres.");
         }
         validarFechaNoPasada(sesion.getFecha());
+        if (sesion.getIdUsuarioAsignado() != null
+                && sesionRep.existsByFechaAndIdUsuarioAsignadoAndActivoTrue(sesion.getFecha().trim(), sesion.getIdUsuarioAsignado())) {
+            throw new IllegalArgumentException("Este colaborador ya tiene una sesión asignada ese día.");
+        }
 
         sesion.setId(null);
         sesion.setCodigo(sesion.getCodigo().trim().toUpperCase());
@@ -65,6 +69,10 @@ public class SesionService {
 
     public Sesion cambiarActivo(Long id, boolean activo) {
         Sesion s = buscar(id);
+        if (activo && s.getIdUsuarioAsignado() != null
+                && sesionRep.existsByFechaAndIdUsuarioAsignadoAndActivoTrueAndIdNot(s.getFecha(), s.getIdUsuarioAsignado(), s.getId())) {
+            throw new IllegalArgumentException("Este colaborador ya tiene otra sesión activa ese día.");
+        }
         s.setActivo(activo);
         return sesionRep.save(s);
     }

@@ -2,6 +2,9 @@ package com.rinconsur.gestion_usuarios.controller;
 
 import java.util.List;
 import java.util.Map;
+import org.springframework.core.io.Resource;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -13,7 +16,10 @@ import com.rinconsur.gestion_usuarios.dto.MensajeResponse;
 import com.rinconsur.gestion_usuarios.dto.PerfilPropioRequest;
 import com.rinconsur.gestion_usuarios.dto.RecuperacionRequest;
 import com.rinconsur.gestion_usuarios.model.Usuario;
+import com.rinconsur.gestion_usuarios.service.FotoService;
 import com.rinconsur.gestion_usuarios.service.UsuarioService;
+import org.springframework.web.multipart.MultipartFile;
+import java.util.concurrent.TimeUnit;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -29,6 +35,7 @@ import lombok.extern.slf4j.Slf4j;
 public class UsuarioController {
 
     private final UsuarioService service;
+    private final FotoService fotoService;
 
     @Operation(summary = "Listar todos los usuarios")
     @GetMapping
@@ -105,24 +112,43 @@ public class UsuarioController {
         return ResponseEntity.ok(service.cambiarPerfil(id, idSolicitante, perfil, rol));
     }
 
-    @Operation(summary = "Editar nombre y correo del colaborador")
+    @Operation(summary = "Editar nombre y correo (solo el propio usuario)")
     @PatchMapping("/{id}/datos")
-    public ResponseEntity<?> actualizarDatos(@PathVariable Long id, @RequestBody ActualizarDatosRequest body) {
+    public ResponseEntity<?> actualizarDatos(@PathVariable Long id,
+                                             @RequestParam Long idSolicitante,
+                                             @RequestBody ActualizarDatosRequest body) {
         return ResponseEntity.ok(service.actualizarDatos(
                 id,
+                idSolicitante,
                 body.getNombre(),
                 body.getCorreo()
         ));
     }
 
-    @Operation(summary = "Actualizar descripción y/o foto de perfil propia")
+    @Operation(summary = "Actualizar la descripción del perfil propio")
     @PatchMapping("/perfil-propio")
     public ResponseEntity<?> actualizarPerfilPropio(@RequestBody PerfilPropioRequest body) {
         return ResponseEntity.ok(service.actualizarPerfilPropio(
                 body.getCorreo(),
-                body.getDescripcion(),
-                body.getAvatarBase64()
+                body.getDescripcion()
         ));
+    }
+
+    @Operation(summary = "Subir la foto de perfil propia (JPG o PNG, máximo 2 MB)")
+    @PostMapping(value = "/perfil-propio/foto", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<?> subirFoto(@RequestParam String correo,
+                                       @RequestParam("foto") MultipartFile foto) {
+        return ResponseEntity.ok(service.subirFoto(correo, foto));
+    }
+
+    @Operation(summary = "Descargar una foto de perfil")
+    @GetMapping("/fotos/{archivo}")
+    public ResponseEntity<Resource> verFoto(@PathVariable String archivo) {
+        Resource recurso = fotoService.cargar(archivo);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(fotoService.tipoContenido(archivo)))
+                .cacheControl(CacheControl.maxAge(1, TimeUnit.DAYS))
+                .body(recurso);
     }
 
     @Operation(summary = "Solicitar código de recuperación")

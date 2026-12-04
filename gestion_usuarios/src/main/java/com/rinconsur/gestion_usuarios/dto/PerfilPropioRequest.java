@@ -8,5 +8,5 @@ import lombok.NoArgsConstructor;
 public class PerfilPropioRequest {
     private String correo;
     private String descripcion;
-    private String avatarBase64;
 }
+

@@ -52,6 +52,9 @@ services:
       - SPRING_DATASOURCE_PASSWORD=${DB_PASSWORD:-}
       - EUREKA_URL=http://eureka-server:8761/eureka/
       - NOTIFICACIONES_URL=http://gestion-notificaciones:8083
+      - FOTOS_DIRECTORIO=/data/fotos
+    volumes:
+      - ./uploads_fotos:/data/fotos
     depends_on:
       - eureka-server
     restart: on-failure
@@ -66,6 +69,9 @@ services:
     ports:
       - "8083:8083"
     environment:
+      - SPRING_DATASOURCE_URL=jdbc:mysql://host.docker.internal:3306/rinconsur_notificaciones?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=America/Santiago&allowPublicKeyRetrieval=true
+      - SPRING_DATASOURCE_USERNAME=root
+      - SPRING_DATASOURCE_PASSWORD=${DB_PASSWORD:-}
       - EUREKA_URL=http://eureka-server:8761/eureka/
     depends_on:
       - eureka-server

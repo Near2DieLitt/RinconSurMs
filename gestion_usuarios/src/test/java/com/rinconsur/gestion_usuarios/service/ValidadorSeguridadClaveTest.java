@@ -1,33 +1,64 @@
 package com.rinconsur.gestion_usuarios.service;
 
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.*;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-@DisplayName("Test Unit de ValidadorSeguridadClave")
+@DisplayName("Test Unitario de ValidadorSeguridadClave")
 public class ValidadorSeguridadClaveTest {
 
-    private final ValidadorSeguridadClave validador = new ValidadorSeguridadClave();
+    private ValidadorSeguridadClave validador;
 
-    @Test
-    @DisplayName("validar5Requisitos() rechaza claves invalidas y acepta claves seguras")
-    void validar5Requisitos_cubreTodasLasReglas() {
-        assertNotNull(validador.validar5Requisitos(null));
-        assertNotNull(validador.validar5Requisitos("Ab1!"));
-        assertNotNull(validador.validar5Requisitos("sinmayus1!"));
-        assertNotNull(validador.validar5Requisitos("SINMINUS1!"));
-        assertNotNull(validador.validar5Requisitos("SinNumero!"));
-        assertNotNull(validador.validar5Requisitos("SinEspecial1 "));
-        assertNull(validador.validar5Requisitos("RinconSur2026!"));
+    @BeforeEach
+    void setUp() {
+        validador = new ValidadorSeguridadClave();
     }
 
     @Test
-    @DisplayName("generarClaveTemporalSegura() genera una clave que cumple los 5 requisitos")
-    void generarClaveTemporalSegura_cumpleRequisitos() {
+    @DisplayName("Clave nula o corta es rechazada")
+    void claveCorta_retornaError() {
+        assertEquals("La contraseña debe tener al menos 8 caracteres.", validador.validar5Requisitos("Ab1!"));
+        assertEquals("La contraseña debe tener al menos 8 caracteres.", validador.validar5Requisitos(null));
+    }
+
+    @Test
+    @DisplayName("Sin mayúscula es rechazada")
+    void sinMayuscula_retornaError() {
+        assertEquals("Debe incluir al menos una letra mayúscula (A-Z).", validador.validar5Requisitos("clave123!"));
+    }
+
+    @Test
+    @DisplayName("Sin minúscula es rechazada")
+    void sinMinuscula_retornaError() {
+        assertEquals("Debe incluir al menos una letra minúscula (a-z).", validador.validar5Requisitos("CLAVE123!"));
+    }
+
+    @Test
+    @DisplayName("Sin número es rechazada")
+    void sinNumero_retornaError() {
+        assertEquals("Debe incluir al menos un número (0-9).", validador.validar5Requisitos("Clavecita!"));
+    }
+
+    @Test
+    @DisplayName("Sin carácter especial es rechazada")
+    void sinEspecial_retornaError() {
+        assertEquals("Debe incluir al menos un carácter especial (!@#$%&*).", validador.validar5Requisitos("Clave1234"));
+    }
+
+    @Test
+    @DisplayName("Clave que cumple los 5 requisitos no retorna error")
+    void claveValida_retornaNull() {
+        assertNull(validador.validar5Requisitos("Clave123!"));
+    }
+
+    @Test
+    @DisplayName("La clave temporal generada cumple los requisitos")
+    void claveTemporal_cumpleRequisitos() {
         String clave = validador.generarClaveTemporalSegura();
-        assertNotNull(clave);
+
+        assertEquals(9, clave.length());
         assertNull(validador.validar5Requisitos(clave));
     }
 }
