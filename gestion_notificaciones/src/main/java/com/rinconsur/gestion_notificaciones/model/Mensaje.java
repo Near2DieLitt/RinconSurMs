@@ -47,4 +47,10 @@ public class Mensaje {
     private boolean leido = false;
 
     private LocalDateTime fechaLectura;
+
+    @Schema(description = "true = solicitud automática de clave temporal (se muestra destacada)")
+    private boolean urgente = false;
+
+    @Schema(description = "Solo para solicitudes urgentes: true cuando el administrador ya la atendió")
+    private boolean resuelta = false;
 }

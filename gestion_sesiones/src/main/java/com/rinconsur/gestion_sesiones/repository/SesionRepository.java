@@ -13,6 +13,7 @@ public interface SesionRepository extends JpaRepository<Sesion, Long> {
     List<Sesion> findByFechaBetweenOrderByFechaAscIdAsc(String desde, String hasta);
     Optional<Sesion> findFirstByIdLocalOrderByIdDesc(Long idLocal);
     boolean existsByFechaAndIdUsuarioAsignadoAndActivoTrue(String fecha, Long idUsuarioAsignado);
+    boolean existsByFechaAndIdUsuarioAsignadoAndCompletadaTrue(String fecha, Long idUsuarioAsignado);
     boolean existsByFechaAndIdUsuarioAsignadoAndActivoTrueAndIdNot(String fecha, Long idUsuarioAsignado, Long id);
 }
 

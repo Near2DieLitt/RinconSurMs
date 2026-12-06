@@ -15,6 +15,10 @@ public interface MensajeRepository extends JpaRepository<Mensaje, Long> {
 
     long countByIdDestinatarioIsNullAndLeidoFalse();
 
+    boolean existsByCorreoRemitenteIgnoreCaseAndUrgenteTrueAndResueltaFalse(String correo);
+
+    List<Mensaje> findByCorreoRemitenteIgnoreCaseAndUrgenteTrueAndResueltaFalse(String correo);
+
     long countByIdDestinatarioAndLeidoFalse(Long idDestinatario);
 
     List<Mensaje> findByIdConversacionAndIdDestinatarioIsNullAndLeidoFalse(Long idConversacion);

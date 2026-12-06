@@ -35,7 +35,7 @@ public class SesionService {
         }
         return base.stream()
                 .filter(s -> incluirInactivas || s.isActivo())
-                .filter(s -> idUsuario == null || s.getIdUsuarioAsignado() == null || idUsuario.equals(s.getIdUsuarioAsignado()))
+                .filter(s -> idUsuario == null || idUsuario.equals(s.getIdUsuarioAsignado()))
                 .toList();
     }
 
@@ -53,8 +53,11 @@ public class SesionService {
             throw new IllegalArgumentException("El nombre no puede superar los 100 caracteres.");
         }
         validarFechaNoPasada(sesion.getFecha());
-        if (sesion.getIdUsuarioAsignado() != null
-                && sesionRep.existsByFechaAndIdUsuarioAsignadoAndActivoTrue(sesion.getFecha().trim(), sesion.getIdUsuarioAsignado())) {
+        if (sesion.getIdUsuarioAsignado() == null) {
+            throw new IllegalArgumentException("Debes asignar la sesión a un colaborador.");
+        }
+        if (sesionRep.existsByFechaAndIdUsuarioAsignadoAndActivoTrue(sesion.getFecha().trim(), sesion.getIdUsuarioAsignado())
+                || sesionRep.existsByFechaAndIdUsuarioAsignadoAndCompletadaTrue(sesion.getFecha().trim(), sesion.getIdUsuarioAsignado())) {
             throw new IllegalArgumentException("Este colaborador ya tiene una sesión asignada ese día.");
         }
 

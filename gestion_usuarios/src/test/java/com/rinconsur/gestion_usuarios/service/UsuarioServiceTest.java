@@ -213,6 +213,7 @@ public class UsuarioServiceTest {
         assertEquals("b@gmail.com", r.get("correo"));
         assertTrue(objetivo.isDebeCambiarClave());
         verify(usuarioRep).save(objetivo);
+        verify(notificacionesClient).resolverSolicitudClave("b@gmail.com");
     }
 
     @Test

@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 
 import com.rinconsur.gestion_notificaciones.dto.EnviarMensajeRequest;
 import com.rinconsur.gestion_notificaciones.dto.ResponderMensajeRequest;
+import com.rinconsur.gestion_notificaciones.dto.SolicitudClaveRequest;
 import com.rinconsur.gestion_notificaciones.exception.RecursoNoEncontradoException;
 import com.rinconsur.gestion_notificaciones.model.Mensaje;
 import com.rinconsur.gestion_notificaciones.repository.MensajeRepository;
@@ -50,6 +51,42 @@ public class MensajeService {
         Mensaje guardado = repo.save(m);
         guardado.setIdConversacion(guardado.getId());
         return repo.save(guardado);
+    }
+
+    public Mensaje solicitarClave(SolicitudClaveRequest r) {
+        if (r.getIdUsuario() == null) {
+            throw new IllegalArgumentException("Falta el usuario que solicita la clave.");
+        }
+        String nombre = limpiar(r.getNombre());
+        String correo = limpiar(r.getCorreo()).toLowerCase();
+        if (nombre.isEmpty() || correo.isEmpty()) {
+            throw new IllegalArgumentException("Faltan el nombre y el correo del usuario.");
+        }
+        if (repo.existsByCorreoRemitenteIgnoreCaseAndUrgenteTrueAndResueltaFalse(correo)) {
+            throw new IllegalArgumentException("Ya enviaste una solicitud de clave temporal. Espera a que el administrador te responda.");
+        }
+        Mensaje m = new Mensaje();
+        m.setIdRemitente(r.getIdUsuario());
+        m.setNombreRemitente(nombre);
+        m.setCorreoRemitente(correo);
+        m.setDeAdministrador(false);
+        m.setIdDestinatario(null);
+        m.setAsunto("Solicitud de clave temporal");
+        m.setContenido("El usuario " + nombre + ", correo " + correo + ", solicita una clave temporal única.");
+        m.setFecha(LocalDateTime.now(ZONA_CHILE));
+        m.setUrgente(true);
+        Mensaje guardado = repo.save(m);
+        guardado.setIdConversacion(guardado.getId());
+        return repo.save(guardado);
+    }
+
+    public int resolverSolicitudesClave(String correo) {
+        List<Mensaje> pendientes = repo.findByCorreoRemitenteIgnoreCaseAndUrgenteTrueAndResueltaFalse(limpiar(correo));
+        for (Mensaje p : pendientes) {
+            p.setResuelta(true);
+        }
+        repo.saveAll(pendientes);
+        return pendientes.size();
     }
 
     public List<Mensaje> bandejaAdmin(String rolSolicitante) {
@@ -124,6 +161,10 @@ public class MensajeService {
             p.setFechaLectura(ahora);
         }
         repo.saveAll(pendientes);
+        if (original.isUrgente() && !original.isResuelta()) {
+            original.setResuelta(true);
+            repo.save(original);
+        }
         return guardada;
     }
 

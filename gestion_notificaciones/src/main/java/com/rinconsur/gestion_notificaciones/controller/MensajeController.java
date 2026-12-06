@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.*;
 
 import com.rinconsur.gestion_notificaciones.dto.EnviarMensajeRequest;
 import com.rinconsur.gestion_notificaciones.dto.ResponderMensajeRequest;
+import com.rinconsur.gestion_notificaciones.dto.SolicitudClaveRequest;
 import com.rinconsur.gestion_notificaciones.model.Mensaje;
 import com.rinconsur.gestion_notificaciones.service.MensajeService;
 
@@ -27,6 +28,18 @@ public class MensajeController {
     @PostMapping
     public ResponseEntity<Mensaje> enviar(@RequestBody EnviarMensajeRequest body) {
         return ResponseEntity.ok(service.enviar(body));
+    }
+
+    @Operation(summary = "Solicitar clave temporal al administrador (mensaje automático destacado)")
+    @PostMapping("/solicitud-clave")
+    public ResponseEntity<Mensaje> solicitarClave(@RequestBody SolicitudClaveRequest body) {
+        return ResponseEntity.ok(service.solicitarClave(body));
+    }
+
+    @Operation(summary = "Marcar como resueltas las solicitudes de clave de un correo")
+    @PostMapping("/solicitud-clave/resolver")
+    public ResponseEntity<Map<String, Integer>> resolverSolicitudes(@RequestParam String correo) {
+        return ResponseEntity.ok(Map.of("resueltas", service.resolverSolicitudesClave(correo)));
     }
 
     @Operation(summary = "Bandeja de entrada del administrador")

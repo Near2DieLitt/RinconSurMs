@@ -15,7 +15,6 @@ public class NotificacionesClient {
     @Value("${notificaciones.url:http://localhost:8083}")
     private String baseUrl;
 
-    /** Devuelve true si el microservicio de correos acepto el envio. */
     public boolean enviarCorreo(String destinatario, String asunto, String nombre, String codigoOClave, String tipo) {
         try {
             restTemplate.postForEntity(
@@ -33,6 +32,19 @@ public class NotificacionesClient {
         } catch (Exception e) {
             log.error("[NotificacionesClient] No se pudo enviar el correo a {}: {}", destinatario, e.getMessage());
             return false;
+        }
+    }
+
+    public void resolverSolicitudClave(String correo) {
+        try {
+            restTemplate.postForEntity(
+                    baseUrl + "/api/notificaciones/mensajes/solicitud-clave/resolver?correo={correo}",
+                    null,
+                    Map.class,
+                    correo
+            );
+        } catch (Exception e) {
+            log.warn("[NotificacionesClient] No se pudo marcar como resuelta la solicitud de {}: {}", correo, e.getMessage());
         }
     }
 }

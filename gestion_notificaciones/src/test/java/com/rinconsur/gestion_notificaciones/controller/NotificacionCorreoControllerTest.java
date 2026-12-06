@@ -1,87 +1,63 @@
 package com.rinconsur.gestion_notificaciones.controller;
 
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DisplayName;
+import java.util.List;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.http.MediaType;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.web.servlet.MockMvc;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.rinconsur.gestion_notificaciones.dto.CorreoRequest;
-import com.rinconsur.gestion_notificaciones.dto.CorreoResponse;
-import com.rinconsur.gestion_notificaciones.service.NotificacionCorreoService;
+import com.rinconsur.gestion_notificaciones.dto.EnviarMensajeRequest;
+import com.rinconsur.gestion_notificaciones.dto.ResponderMensajeRequest;
+import com.rinconsur.gestion_notificaciones.dto.SolicitudClaveRequest;
+import com.rinconsur.gestion_notificaciones.model.Mensaje;
+import com.rinconsur.gestion_notificaciones.service.MensajeService;
 
-@WebMvcTest(NotificacionCorreoController.class)
-@DisplayName("Tests del NotificacionCorreoController con MockMvc")
-public class NotificacionCorreoControllerTest {
+@ExtendWith(MockitoExtension.class)
+class MensajeControllerTest {
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Mock
+    private MensajeService service;
+    @InjectMocks
+    private MensajeController controller;
 
-    @MockitoBean
-    private NotificacionCorreoService service;
+    @Test
+    void enviarYResponderDevuelven200ConElMensaje() {
+        Mensaje m = new Mensaje();
+        m.setId(1L);
+        when(service.enviar(any())).thenReturn(m);
+        when(service.responder(any(), any())).thenReturn(m);
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
-
-    private CorreoRequest requestValido;
-
-    @BeforeEach
-    void setUp() {
-        requestValido = new CorreoRequest(
-                "renata@gmail.com",
-                "Rincón Sur - Código de verificación",
-                "Renata",
-                "123456",
-                "RECUPERACION"
-        );
+        assertEquals(200, controller.enviar(new EnviarMensajeRequest()).getStatusCode().value());
+        assertEquals(1L, controller.responder(1L, new ResponderMensajeRequest()).getBody().getId());
     }
 
     @Test
-    @DisplayName("POST /api/notificaciones/correo debe retornar 200 cuando el correo se envia")
-    void enviar_debeRetornar200() throws Exception {
-        CorreoResponse response = new CorreoResponse(true, "Se ha enviado un mensaje al propietario del correo renata@gmail.com");
-        when(service.enviarCorreo(any(CorreoRequest.class))).thenReturn(response);
+    void consultasDevuelvenListasYContadores() {
+        when(service.bandejaAdmin("ADMIN")).thenReturn(List.of(new Mensaje()));
+        when(service.noLeidosAdmin("ADMIN")).thenReturn(2L);
+        when(service.delUsuario(4L)).thenReturn(List.of(new Mensaje(), new Mensaje()));
+        when(service.noLeidosUsuario(4L)).thenReturn(1L);
+        when(service.marcarLeido(1L, 4L, "OBSERVADOR")).thenReturn(new Mensaje());
 
-        mockMvc.perform(post("/api/notificaciones/correo")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(requestValido)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.enviado").value(true));
+        assertEquals(1, controller.bandejaAdmin("ADMIN").getBody().size());
+        assertEquals(2L, controller.noLeidosAdmin("ADMIN").getBody().get("cantidad"));
+        assertEquals(2, controller.delUsuario(4L).getBody().size());
+        assertEquals(1L, controller.noLeidosUsuario(4L).getBody().get("cantidad"));
+        assertEquals(200, controller.marcarLeido(1L, 4L, "OBSERVADOR").getStatusCode().value());
     }
 
     @Test
-    @DisplayName("POST /api/notificaciones/correo debe retornar 400 cuando los datos son invalidos")
-    void enviar_debeRetornar400_cuandoDatosInvalidos() throws Exception {
-        when(service.enviarCorreo(any(CorreoRequest.class)))
-                .thenThrow(new IllegalArgumentException("El correo del destinatario no es válido"));
+    void solicitarYResolverClaveDevuelven200() {
+        Mensaje m = new Mensaje();
+        m.setUrgente(true);
+        when(service.solicitarClave(any())).thenReturn(m);
+        when(service.resolverSolicitudesClave("ana@gmail.com")).thenReturn(1);
 
-        mockMvc.perform(post("/api/notificaciones/correo")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(requestValido)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.enviado").value(false))
-                .andExpect(jsonPath("$.mensaje").value("El correo del destinatario no es válido"));
-    }
-
-    @Test
-    @DisplayName("POST /api/notificaciones/correo debe retornar 500 cuando falla SMTP")
-    void enviar_debeRetornar500_cuandoFallaSmtp() throws Exception {
-        when(service.enviarCorreo(any(CorreoRequest.class)))
-                .thenThrow(new RuntimeException("SMTP timeout"));
-
-        mockMvc.perform(post("/api/notificaciones/correo")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(requestValido)))
-                .andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.enviado").value(false));
+        assertTrue(controller.solicitarClave(new SolicitudClaveRequest()).getBody().isUrgente());
+        assertEquals(1, controller.resolverSolicitudes("ana@gmail.com").getBody().get("resueltas"));
     }
 }

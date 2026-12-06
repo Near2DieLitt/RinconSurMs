@@ -125,6 +125,7 @@ public class UsuarioService {
         u.setPasswordHash(encoder.encode(claveTemporal));
         u.setDebeCambiarClave(true);
         usuarioRep.save(u);
+        notificacionesClient.resolverSolicitudClave(u.getCorreo());
 
         return Map.of(
                 "correo", u.getCorreo(),
@@ -314,5 +315,6 @@ public class UsuarioService {
         u.setCodigoExpiracionMs(null);
         u.setIntentosRecuperacion(0);
         usuarioRep.save(u);
+        notificacionesClient.resolverSolicitudClave(u.getCorreo());
     }
 }
