@@ -16,9 +16,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ResponseEntity;
+import org.springframework.mock.web.MockMultipartFile;
 
 import com.rinconsur.gestion_usuarios.dto.ActualizarDatosRequest;
 import com.rinconsur.gestion_usuarios.dto.CambiarClaveRequest;
+import com.rinconsur.gestion_usuarios.dto.ColaboradorRequest;
 import com.rinconsur.gestion_usuarios.dto.LoginRequest;
 import com.rinconsur.gestion_usuarios.dto.MensajeResponse;
 import com.rinconsur.gestion_usuarios.dto.PerfilPropioRequest;
@@ -120,6 +122,34 @@ public class UsuarioControllerTest {
     }
 
     @Test
+    @DisplayName("Crear colaborador delega en el servicio y retorna 200")
+    void crearColaborador_retorna200() {
+        ColaboradorRequest body = new ColaboradorRequest();
+        body.setNombre("Ana Perez");
+        body.setCorreo("ana@gmail.com");
+        body.setRut("12345678-9");
+        body.setPerfil("P-04");
+        body.setRol("OBSERVADOR");
+        when(service.crearColaboradorConClaveTemporal("Ana Perez", "ana@gmail.com", "12345678-9", "P-04", "OBSERVADOR"))
+                .thenReturn(Map.of("id", 2L));
+
+        ResponseEntity<?> r = controller.crearColaborador(body);
+
+        assertEquals(200, r.getStatusCode().value());
+    }
+
+    @Test
+    @DisplayName("Cambiar activo y perfil delegan en el servicio y retornan 200")
+    void cambiarActivoYPerfil_retornan200() {
+        Usuario u = usuario();
+        when(service.cambiarEstadoActivo(2L, 1L, false)).thenReturn(u);
+        when(service.cambiarPerfil(2L, 1L, "P-02", "SUPERVISOR")).thenReturn(u);
+
+        assertEquals(200, controller.cambiarActivo(2L, 1L, false).getStatusCode().value());
+        assertEquals(200, controller.cambiarPerfil(2L, 1L, "P-02", "SUPERVISOR").getStatusCode().value());
+    }
+
+    @Test
     @DisplayName("Cambiar clave retorna mensaje de éxito")
     void cambiarClave_retornaMensaje() {
         CambiarClaveRequest body = new CambiarClaveRequest();
@@ -167,6 +197,17 @@ public class UsuarioControllerTest {
         when(service.actualizarPerfilPropio("ana@gmail.com", "Hola")).thenReturn(usuario());
 
         ResponseEntity<?> r = controller.actualizarPerfilPropio(body);
+
+        assertEquals(200, r.getStatusCode().value());
+    }
+
+    @Test
+    @DisplayName("Subir foto delega en el servicio y retorna 200")
+    void subirFoto_retorna200() {
+        MockMultipartFile foto = new MockMultipartFile("foto", "a.png", "image/png", new byte[] { 1, 2 });
+        when(service.subirFoto("ana@gmail.com", foto)).thenReturn(usuario());
+
+        ResponseEntity<?> r = controller.subirFoto("ana@gmail.com", foto);
 
         assertEquals(200, r.getStatusCode().value());
     }

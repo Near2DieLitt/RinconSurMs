@@ -37,6 +37,8 @@ public class UsuarioServiceTest {
     @Mock
     private FotoService fotoService;
 
+    private static final String HASH_CLAVE = new BCryptPasswordEncoder(4).encode("Clave123!");
+
     @Spy
     private ValidadorSeguridadClave validadorClave = new ValidadorSeguridadClave();
 
@@ -55,7 +57,7 @@ public class UsuarioServiceTest {
         u.setPerfil("P-01");
         u.setRol(rol);
         u.setActivo(activo);
-        u.setPasswordHash(encoder.encode("Clave123!"));
+        u.setPasswordHash(HASH_CLAVE);
         return u;
     }
 
@@ -151,7 +153,7 @@ public class UsuarioServiceTest {
     @Test
     @DisplayName("Crear colaborador guarda y envía la clave por correo")
     void crearColaborador_correcto() {
-        when(usuarioRep.existsByCorreoIgnoreCase("a@gmail.com")).thenReturn(false);
+        when(usuarioRep.existsByCorreoIgnoreCase("A@gmail.com")).thenReturn(false);
         when(usuarioRep.existsByRutIgnoreCase("12345678-9")).thenReturn(false);
         when(usuarioRep.save(any(Usuario.class))).thenAnswer(inv -> {
             Usuario u = inv.getArgument(0);
@@ -493,5 +495,107 @@ public class UsuarioServiceTest {
 
         assertNull(vencido.getCodigoRecuperacion());
         assertEquals("222222", vigente.getCodigoRecuperacion());
+    }
+
+    @Test
+    @DisplayName("Crear colaborador valida nombre, correo, perfil, rol y RUT duplicado")
+    void crearColaborador_validacionesCompletas() {
+        assertThrows(IllegalArgumentException.class,
+                () -> service.crearColaboradorConClaveTemporal(" ", "a@gmail.com", "12345678-9", "P-01", "OBSERVADOR"));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.crearColaboradorConClaveTemporal("Ana", "mal_correo", "12345678-9", "P-01", "OBSERVADOR"));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.crearColaboradorConClaveTemporal("Ana", "a@gmail.com", "12345678-9", "P-99", "OBSERVADOR"));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.crearColaboradorConClaveTemporal("Ana", "a@gmail.com", "12345678-9", "P-01", "INVENTADO"));
+
+        when(usuarioRep.existsByCorreoIgnoreCase("a@gmail.com")).thenReturn(false);
+        when(usuarioRep.existsByRutIgnoreCase("12345678-9")).thenReturn(true);
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> service.crearColaboradorConClaveTemporal("Ana", "a@gmail.com", "12345678-9", "P-01", "OBSERVADOR"));
+        assertEquals("Este RUT ya está registrado.", ex.getMessage());
+    }
+
+    @Test
+    @DisplayName("Generar clave temporal valida existencia, estado activo y fallo de correo")
+    void generarClaveTemporal_validacionesExtras() {
+        when(usuarioRep.findById(99L)).thenReturn(Optional.empty());
+        assertThrows(IllegalArgumentException.class, () -> service.generarClaveTemporal(2L, 99L));
+
+        when(usuarioRep.findById(1L)).thenReturn(Optional.of(usuario(1L, "a@gmail.com", "ADMIN", true)));
+        assertThrows(IllegalArgumentException.class, () -> service.generarClaveTemporal(99L, 1L));
+
+        Usuario inactivo = usuario(2L, "b@gmail.com", "OBSERVADOR", false);
+        when(usuarioRep.findById(2L)).thenReturn(Optional.of(inactivo));
+        assertThrows(IllegalArgumentException.class, () -> service.generarClaveTemporal(2L, 1L));
+
+        Usuario activo = usuario(3L, "c@gmail.com", "OBSERVADOR", true);
+        when(usuarioRep.findById(3L)).thenReturn(Optional.of(activo));
+        when(notificacionesClient.enviarCorreo(any(), any(), any(), any(), any())).thenReturn(false);
+        assertThrows(IllegalArgumentException.class, () -> service.generarClaveTemporal(3L, 1L));
+    }
+
+    @Test
+    @DisplayName("Primer inicio de sesión permite cambiar clave sin clave actual y validar usuario inexistente")
+    void cambiarClave_primerInicioYUsuarioInexistente() {
+        when(usuarioRep.findByCorreoIgnoreCase("x@gmail.com")).thenReturn(Optional.empty());
+        assertThrows(IllegalArgumentException.class,
+                () -> service.cambiarClave("x@gmail.com", null, "Nueva123!", true));
+
+        Usuario u = usuario(1L, "a@gmail.com", "ADMIN", true);
+        u.setDebeCambiarClave(true);
+        when(usuarioRep.findByCorreoIgnoreCase("a@gmail.com")).thenReturn(Optional.of(u));
+
+        service.cambiarClave("a@gmail.com", null, "Nueva123!", true);
+        assertFalse(u.isDebeCambiarClave());
+    }
+
+    @Test
+    @DisplayName("Cambiar perfil valida rol inválido, usuario inexistente y último admin activo")
+    void cambiarPerfil_validacionesExtras() {
+        assertThrows(IllegalArgumentException.class, () -> service.cambiarPerfil(2L, 1L, "P-02", "ROL_MALO"));
+
+        when(usuarioRep.findById(99L)).thenReturn(Optional.empty());
+        assertThrows(IllegalArgumentException.class, () -> service.cambiarPerfil(99L, 1L, "P-02", "SUPERVISOR"));
+
+        when(usuarioRep.findById(2L)).thenReturn(Optional.of(usuario(2L, "b@gmail.com", "ADMIN", true)));
+        when(usuarioRep.countByRolIgnoreCaseAndActivoTrue("ADMIN")).thenReturn(1L);
+        assertThrows(IllegalArgumentException.class, () -> service.cambiarPerfil(2L, 1L, "P-02", "SUPERVISOR"));
+    }
+
+    @Test
+    @DisplayName("Actualizar datos valida usuario inexistente y formato de correo")
+    void actualizarDatos_validacionesExtras() {
+        when(usuarioRep.findById(99L)).thenReturn(Optional.empty());
+        assertThrows(IllegalArgumentException.class, () -> service.actualizarDatos(99L, 99L, "Ana", "a@gmail.com"));
+
+        when(usuarioRep.findById(1L)).thenReturn(Optional.of(usuario(1L, "a@gmail.com", "ADMIN", true)));
+        assertThrows(IllegalArgumentException.class, () -> service.actualizarDatos(1L, 1L, "Ana", "correo_invalido"));
+    }
+
+    @Test
+    @DisplayName("Recuperación cubre cuenta inactiva, código sin solicitar, intentos agotados y clave débil")
+    void recuperacion_casosBorde() {
+        Usuario inactivo = usuario(2L, "inactivo@gmail.com", "OBSERVADOR", false);
+        when(usuarioRep.findByCorreoIgnoreCase("inactivo@gmail.com")).thenReturn(Optional.of(inactivo));
+        service.solicitarRecuperacionNeutral("inactivo@gmail.com");
+        assertNull(inactivo.getCodigoRecuperacion());
+
+        Usuario sinCodigo = usuario(1L, "a@gmail.com", "ADMIN", true);
+        when(usuarioRep.findByCorreoIgnoreCase("a@gmail.com")).thenReturn(Optional.of(sinCodigo));
+        assertThrows(IllegalArgumentException.class, () -> service.verificarCodigoRecuperacion("a@gmail.com", "123456"));
+
+        sinCodigo.setCodigoRecuperacion("123456");
+        sinCodigo.setCodigoExpiracionMs(System.currentTimeMillis() + 60000);
+        sinCodigo.setIntentosRecuperacion(2);
+        IllegalArgumentException ultimoIntento = assertThrows(IllegalArgumentException.class,
+                () -> service.verificarCodigoRecuperacion("a@gmail.com", "000000"));
+        assertTrue(ultimoIntento.getMessage().contains("Ya no quedan intentos"));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.verificarCodigoRecuperacion("a@gmail.com", "123456"));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.confirmarRecuperacion("a@gmail.com", "123456", "debil"));
     }
 }

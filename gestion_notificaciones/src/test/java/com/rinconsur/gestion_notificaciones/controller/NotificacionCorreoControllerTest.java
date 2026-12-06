@@ -2,62 +2,51 @@ package com.rinconsur.gestion_notificaciones.controller;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
-import java.util.List;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.ResponseEntity;
 
-import com.rinconsur.gestion_notificaciones.dto.EnviarMensajeRequest;
-import com.rinconsur.gestion_notificaciones.dto.ResponderMensajeRequest;
-import com.rinconsur.gestion_notificaciones.dto.SolicitudClaveRequest;
-import com.rinconsur.gestion_notificaciones.model.Mensaje;
-import com.rinconsur.gestion_notificaciones.service.MensajeService;
+import com.rinconsur.gestion_notificaciones.dto.CorreoRequest;
+import com.rinconsur.gestion_notificaciones.dto.CorreoResponse;
+import com.rinconsur.gestion_notificaciones.service.NotificacionCorreoService;
 
 @ExtendWith(MockitoExtension.class)
-class MensajeControllerTest {
+class NotificacionCorreoControllerTest {
 
     @Mock
-    private MensajeService service;
+    private NotificacionCorreoService service;
+
     @InjectMocks
-    private MensajeController controller;
+    private NotificacionCorreoController controller;
 
     @Test
-    void enviarYResponderDevuelven200ConElMensaje() {
-        Mensaje m = new Mensaje();
-        m.setId(1L);
-        when(service.enviar(any())).thenReturn(m);
-        when(service.responder(any(), any())).thenReturn(m);
+    void enviarDevuelve200CuandoElCorreoSeEnvia() {
+        when(service.enviarCorreo(any())).thenReturn(new CorreoResponse(true, "Enviado"));
 
-        assertEquals(200, controller.enviar(new EnviarMensajeRequest()).getStatusCode().value());
-        assertEquals(1L, controller.responder(1L, new ResponderMensajeRequest()).getBody().getId());
+        ResponseEntity<CorreoResponse> resp = controller.enviar(new CorreoRequest());
+
+        assertEquals(200, resp.getStatusCode().value());
+        assertTrue(resp.getBody().isEnviado());
     }
 
     @Test
-    void consultasDevuelvenListasYContadores() {
-        when(service.bandejaAdmin("ADMIN")).thenReturn(List.of(new Mensaje()));
-        when(service.noLeidosAdmin("ADMIN")).thenReturn(2L);
-        when(service.delUsuario(4L)).thenReturn(List.of(new Mensaje(), new Mensaje()));
-        when(service.noLeidosUsuario(4L)).thenReturn(1L);
-        when(service.marcarLeido(1L, 4L, "OBSERVADOR")).thenReturn(new Mensaje());
+    void enviarDevuelve400SiDatosSonInvalidosY500SiFallaSmtp() {
+        doThrow(new IllegalArgumentException("Correo inválido"))
+                .when(service).enviarCorreo(any());
+        ResponseEntity<CorreoResponse> bad = controller.enviar(new CorreoRequest());
+        assertEquals(400, bad.getStatusCode().value());
+        assertFalse(bad.getBody().isEnviado());
 
-        assertEquals(1, controller.bandejaAdmin("ADMIN").getBody().size());
-        assertEquals(2L, controller.noLeidosAdmin("ADMIN").getBody().get("cantidad"));
-        assertEquals(2, controller.delUsuario(4L).getBody().size());
-        assertEquals(1L, controller.noLeidosUsuario(4L).getBody().get("cantidad"));
-        assertEquals(200, controller.marcarLeido(1L, 4L, "OBSERVADOR").getStatusCode().value());
-    }
-
-    @Test
-    void solicitarYResolverClaveDevuelven200() {
-        Mensaje m = new Mensaje();
-        m.setUrgente(true);
-        when(service.solicitarClave(any())).thenReturn(m);
-        when(service.resolverSolicitudesClave("ana@gmail.com")).thenReturn(1);
-
-        assertTrue(controller.solicitarClave(new SolicitudClaveRequest()).getBody().isUrgente());
-        assertEquals(1, controller.resolverSolicitudes("ana@gmail.com").getBody().get("resueltas"));
+        doThrow(new RuntimeException("Timeout SMTP"))
+                .when(service).enviarCorreo(any());
+        ResponseEntity<CorreoResponse> err = controller.enviar(new CorreoRequest());
+        assertEquals(500, err.getStatusCode().value());
+        assertTrue(err.getBody().getMensaje().contains("Error SMTP"));
     }
 }
